@@ -1,0 +1,16 @@
+api_keys:
+  google_trends: "YOUR_GOOGLE_TRENDS_API_KEY"
+  reddit:
+    client_id: "YOUR_REDDIT_CLIENT_ID"
+    client_secret: "YOUR_REDDIT_CLIENT_SECRET"
+    user_agent: "YOUR_REDDIT_USER_AGENT"
+  youtube: "YOUR_YOUTUBE_DATA_API_KEY"
+  openai: "YOUR_OPENAI_API_KEY"
+  brief_model: "gpt-5.3-codex"
+  amazon_search:
+    proxy_url: "YOUR_AMAZON_SEARCH_PROXY_URL"
+    api_key: "YOUR_AMAZON_SEARCH_API_KEY"
+
+supabase:
+  url: "YOUR_SUPABASE_URL"
+  anon_key: "YOUR_SUPABASE_ANON_KEY"

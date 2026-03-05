@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wellness Radar Dashboard (Standalone)</title>
+    <style>
+      :root { --sage:#B2AC88; --blue:#4A6982; --neutral:#F5F5F5; --ink:#10222e; }
+      * { box-sizing: border-box; }
+      body { margin:0; font-family: Inter, Avenir Next, Segoe UI, sans-serif; background:var(--neutral); color:var(--ink); }
+      .container { max-width: 1240px; margin: 0 auto; padding: 28px; }
+      .hero, .panel, .card { background:#fff; border:1px solid #d9e0e6; border-radius: 16px; box-shadow:0 2px 10px rgba(16,34,46,.05); }
+      .hero { padding:24px; margin-bottom:18px; }
+      .grid-layout { display:grid; grid-template-columns: 1.2fr .8fr; gap:18px; }
+      .trend-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+      .card { padding:16px; cursor:pointer; }
+      .badge { display:inline-block; margin:6px 6px 0 0; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+      .b-blue { background:#e2eef6; color:var(--blue); }
+      .b-sage { background:#ece8d8; color:#605a39; }
+      .b-gray { background:#edf2f7; color:#51606f; }
+      .panel { padding:18px; }
+      button { background:var(--blue); color:#fff; border:0; border-radius:10px; padding:10px 14px; font-weight:600; cursor:pointer; }
+      button:disabled { opacity:.65; cursor:wait; }
+      .tiny { font-size:12px; text-transform:uppercase; letter-spacing:.14em; color:#6b7280; }
+      h1,h2,h3,h4,p { margin:0; }
+      h1 { color:var(--blue); margin-top:8px; }
+      .mt { margin-top:10px; }
+      .mt2 { margin-top:14px; }
+      .sec { margin-top:16px; }
+      @media (max-width: 1024px) { .grid-layout { grid-template-columns: 1fr; } .trend-grid { grid-template-columns:1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <section class="hero">
+        <p class="tiny">Science-Led Wellness Intelligence</p>
+        <h1>High-Authority Wellness Radar</h1>
+        <p class="mt">Top 10 trends powered by velocity, FSSAI readiness, founder pain-points, and SKU economics.</p>
+        <button id="refreshBtn" class="mt2">Refresh Radar</button>
+      </section>
+
+      <section class="grid-layout">
+        <div>
+          <div id="trendGrid" class="trend-grid"></div>
+        </div>
+        <aside class="panel">
+          <p class="tiny">Opportunity Brief View</p>
+          <h2 id="briefTitle" class="mt">Select a trend</h2>
+          <div id="briefContent" class="sec">Founder brief will appear here.</div>
+        </aside>
+      </section>
+    </div>
+
+    <script type="module">
+      import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+      const SUPABASE_URL = window.SUPABASE_URL || localStorage.getItem('SUPABASE_URL') || '';
+      const SUPABASE_KEY = window.SUPABASE_KEY || localStorage.getItem('SUPABASE_KEY') || '';
+
+      if (!SUPABASE_URL || !SUPABASE_KEY) {
+        document.getElementById('trendGrid').innerHTML = `<div class="card"><h3>Connect Supabase</h3><p class="mt">Set credentials in console:<br/><code>localStorage.setItem('SUPABASE_URL','...')</code><br/><code>localStorage.setItem('SUPABASE_KEY','...')</code></p></div>`;
+      } else {
+        const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+        const trendGrid = document.getElementById('trendGrid');
+        const briefTitle = document.getElementById('briefTitle');
+        const briefContent = document.getElementById('briefContent');
+        const refreshBtn = document.getElementById('refreshBtn');
+
+        const velocityBadge = (v) => v >= 5000 ? 'Breakout' : `+${Math.round(v)}% Growth`;
+        const categoryA = (status) => /category\s*a/i.test(status || '');
+
+        function parseGap(text='') {
+          return {
+            unlock: (text.match(/The Unlock:\s*(.*)/i)||[])[1] || 'Regulatory unlock pending',
+            sku: (text.match(/The SKU:\s*(.*)/i)||[])[1] || 'SKU strategy pending',
+            revenue: (text.match(/The Revenue:\s*(.*)/i)||[])[1] || 'Revenue forecast pending'
+          };
+        }
+
+        function renderBrief(trend, brief) {
+          briefTitle.textContent = trend?.name || 'Select a trend';
+          if (!brief) {
+            briefContent.innerHTML = '<p>No founder brief available for this trend yet.</p>';
+            return;
+          }
+          const sec = parseGap(brief.market_gap);
+          briefContent.innerHTML = `
+            <div class="sec"><h4>The Signal</h4><p class="mt">${brief.signal_summary}</p></div>
+            <div class="sec"><h4>The Unlock</h4><p class="mt">${sec.unlock}</p></div>
+            <div class="sec"><h4>The SKU Strategy</h4><p class="mt">${sec.sku}</p></div>
+            <div class="sec"><h4>The Revenue Forecast</h4><p class="mt">${sec.revenue}</p><p class="mt"><strong>₹${Number(brief.revenue_projection||0).toLocaleString('en-IN')}</strong></p></div>
+          `;
+        }
+
+        async function load() {
+          const { data: trends } = await supabase
+            .from('trends')
+            .select('id,name,velocity,tos_score,fssai_status')
+            .order('tos_score', { ascending: false })
+            .limit(10);
+          const { data: briefs } = await supabase
+            .from('opportunity_briefs')
+            .select('trend_id,signal_summary,market_gap,revenue_projection');
+
+          trendGrid.innerHTML = '';
+          (trends || []).forEach((trend, idx) => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+              <p class="tiny">Trend #${idx + 1}</p>
+              <h3 class="mt">${trend.name}</h3>
+              <span class="badge b-blue">${velocityBadge(trend.velocity || 0)}</span>
+              ${categoryA(trend.fssai_status) ? '<span class="badge b-sage">Category A</span>' : ''}
+              <span class="badge b-gray">TOS ${(trend.tos_score ?? 0).toFixed(2)}</span>
+            `;
+            card.onclick = () => renderBrief(trend, (briefs || []).find((b) => b.trend_id === trend.id));
+            trendGrid.appendChild(card);
+          });
+
+          if ((trends || []).length) {
+            renderBrief(trends[0], (briefs || []).find((b) => b.trend_id === trends[0].id));
+          }
+        }
+
+        refreshBtn.addEventListener('click', async () => {
+          refreshBtn.disabled = true;
+          refreshBtn.textContent = 'Refreshing Radar…';
+          try {
+            await fetch('/api/radar/refresh', { method: 'POST' });
+            await load();
+          } finally {
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = 'Refresh Radar';
+          }
+        });
+
+        load();
+      }
+    </script>
+  </body>
+</html>
